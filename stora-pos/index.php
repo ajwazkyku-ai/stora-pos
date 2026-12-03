@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="id">
 <head>
@@ -659,7 +658,7 @@
                     </select>
                 </label>
 
-                <label>
+                <label id="paidField">
                     Uang diterima
 
                     <input
@@ -670,7 +669,7 @@
                     >
                 </label>
 
-                <div class="change-line">
+                <div class="change-line" id="changeLine">
                     <span>Kembalian</span>
                     <strong id="changeAmount">Rp 0</strong>
                 </div>
@@ -966,6 +965,57 @@
         </div>
 
     </form>
+
+</div>
+
+<!-- CONFIRM POPUP -->
+<div class="modal-backdrop" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+
+    <div class="modal confirm-modal">
+
+        <div class="confirm-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+                <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>
+            </svg>
+        </div>
+
+        <h2 id="confirmTitle">Hapus produk?</h2>
+        <p class="muted" id="confirmMessage"></p>
+
+        <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" id="confirmCancel">Batal</button>
+            <button type="button" class="btn btn-danger" id="confirmOk">Hapus</button>
+        </div>
+
+    </div>
+
+</div>
+
+<!-- RECEIPT POPUP -->
+<div class="modal-backdrop" id="receiptModal" role="dialog" aria-modal="true" aria-labelledby="receiptTitle">
+
+    <div class="modal receipt-modal">
+
+        <div class="receipt-check" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </div>
+
+        <h2 id="receiptTitle">Cetak struk berhasil</h2>
+        <p class="muted receipt-sub">Transaksi sudah tersimpan dan stok diperbarui.</p>
+
+        <dl class="receipt-list">
+            <div><dt>No. invoice</dt><dd id="receiptInvoice">-</dd></div>
+            <div><dt>Metode</dt><dd id="receiptMethod">-</dd></div>
+            <div><dt>Total</dt><dd id="receiptTotal">-</dd></div>
+            <div><dt>Dibayar</dt><dd id="receiptPaid">-</dd></div>
+            <div class="receipt-change"><dt>Kembalian</dt><dd id="receiptChange">-</dd></div>
+        </dl>
+
+        <div class="modal-actions">
+            <button type="button" class="btn btn-primary" id="receiptClose">Selesai</button>
+        </div>
+
+    </div>
 
 </div>
 

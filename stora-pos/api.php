@@ -193,21 +193,35 @@ try {
     $d=body(); $items=$d['items']??[]; $methodPay=$d['payment_method']??'Tunai';
     if (!is_array($items) || count($items)===0) out(['error'=>'Keranjang masih kosong.'],422);
     if (!in_array($methodPay,['Tunai','QRIS','Transfer Bank','Kartu Debit'],true)) out(['error'=>'Metode pembayaran tidak valid.'],422);
+    // Gabungkan item dengan produk sama agar pengecekan stok tidak bisa dilewati
+    $merged=[];
+    foreach ($items as $item) {
+      if (!is_array($item)) out(['error'=>'Item transaksi tidak valid.'],422);
+      $id=(int)($item['product_id']??0); $qty=(float)($item['quantity']??0);
+      if ($id<1 || $qty<=0) out(['error'=>'Item transaksi tidak valid.'],422);
+      $merged[$id]=($merged[$id]??0)+$qty;
+    }
     $pdo->beginTransaction();
     $subtotal=0; $validated=[];
-    foreach ($items as $item) {
-      $id=(int)($item['product_id']??0); $qty=(float)($item['quantity']??0);
-      if ($id<1 || $qty<=0) { $pdo->rollBack(); out(['error'=>'Item transaksi tidak valid.'],422); }
+    foreach ($merged as $id=>$qty) {
       $st=$pdo->prepare("SELECT id,sku,name,selling_price,stock FROM products WHERE id=? FOR UPDATE"); $st->execute([$id]); $p=$st->fetch();
       if (!$p || (float)$p['stock']<$qty) { $pdo->rollBack(); out(['error'=>'Stok tidak cukup untuk '.($p['name']??'produk').'.'],422); }
       $line=$qty*(float)$p['selling_price']; $subtotal += $line; $validated[]=['p'=>$p,'qty'=>$qty,'line'=>$line];
     }
-    $discount=max(0,(float)($d['discount']??0)); $total=max(0,$subtotal-$discount);
-    $paid=(float)($d['paid']??$total);
-    if ($methodPay==='Tunai' && $paid<$total) { $pdo->rollBack(); out(['error'=>'Uang diterima kurang dari total pembayaran.'],422); }
+    $discount=(float)($d['discount']??0);
+    if ($discount<0 || $discount>$subtotal) { $pdo->rollBack(); out(['error'=>'Diskon tidak valid. Nilainya tidak boleh negatif atau melebihi subtotal.'],422); }
+    $total=$subtotal-$discount;
+    if ($methodPay==='Tunai') {
+      $paid=(float)($d['paid']??0);
+      if ($paid<$total) { $pdo->rollBack(); out(['error'=>'Uang diterima kurang dari total pembayaran.'],422); }
+    } else {
+      // Non-tunai: nominal selalu sama dengan total, kembalian 0
+      $paid=$total;
+    }
+    $change=$paid-$total;
     $invoice='STR-'.date('ymd').'-'.strtoupper(bin2hex(random_bytes(3)));
     $st=$pdo->prepare("INSERT INTO transactions(invoice_no,subtotal,discount,total,payment_method,paid,change_amount) VALUES(?,?,?,?,?,?,?)");
-    $st->execute([$invoice,$subtotal,$discount,$total,$methodPay,$paid,max(0,$paid-$total)]);
+    $st->execute([$invoice,$subtotal,$discount,$total,$methodPay,$paid,$change]);
     $tid=(int)$pdo->lastInsertId();
     foreach($validated as $v) {
       $p=$v['p']; $qty=$v['qty'];
@@ -216,7 +230,7 @@ try {
       $pdo->prepare("INSERT INTO stock_movements(product_id,movement_type,quantity,note) VALUES(?,'Penjualan',?,?)")->execute([$p['id'],$qty,'Transaksi '.$invoice]);
     }
     $pdo->commit();
-    out(['message'=>'Transaksi berhasil disimpan.','invoice_no'=>$invoice,'subtotal'=>$subtotal,'discount'=>$discount,'total'=>$total,'change'=>max(0,$paid-$total)]);
+    out(['message'=>'Transaksi berhasil disimpan.','invoice_no'=>$invoice,'subtotal'=>$subtotal,'discount'=>$discount,'total'=>$total,'paid'=>$paid,'payment_method'=>$methodPay,'change'=>$change]);
   }
 
   if ($action === 'report' && $method === 'GET') {
